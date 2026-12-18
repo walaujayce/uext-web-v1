@@ -83,7 +83,8 @@
     "VoiceBed": "床號{{bed}}",
     "VoiceSymbol": "之",
     "VoiceTime": "{{hour}}點{{minute}}分",
-    "VoiceExitCount": "第{{n}}次"
+    "VoiceExitCount": "第{{n}}次",
+    "ExitCountLabel": "第{{n}}次"
   },
   "ConfirmAlertModal": {
     "h1-NotSpecifiedAlert": "無法辨認通知",

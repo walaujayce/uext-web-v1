@@ -83,6 +83,12 @@ const speakableBed = (bed, zh) => {
     .join(zh ? "，" : ", ");
 };
 
+// 英文次數念法，與預錄片段(tools/alert-voice/generate.py)一致；超過 10 次念 VoiceExitCountMany
+const EN_ORDINALS = [
+  "", "first", "second", "third", "fourth", "fifth",
+  "sixth", "seventh", "eighth", "ninth", "tenth",
+];
+
 // 床號 → 時間 → 標題 → 次數；沒有的片段略過
 const buildText = ({ titleKey, bedNo, alertTime, nightExitCount }, zh) => {
   const parts = [];
@@ -102,7 +108,12 @@ const buildText = ({ titleKey, bedNo, alertTime, nightExitCount }, zh) => {
   if (nightExitCount > 0) {
     const key =
       !zh && nightExitCount > 10 ? "VoiceExitCountMany" : "VoiceExitCount";
-    parts.push(i18n.t(`AlertList.${key}`, { n: nightExitCount }));
+    parts.push(
+      i18n.t(`AlertList.${key}`, {
+        n: nightExitCount,
+        ordinal: EN_ORDINALS[nightExitCount],
+      }),
+    );
   }
   return parts.join(zh ? "，" : ", ");
 };

@@ -579,12 +579,25 @@ function AlertList() {
     },
   };
 
-  // 離床警示通知(n)：n 為夜間累計離床次數，0 則不顯示
+  // 英文序數：1st / 2nd / 3rd / 4th / 11th / 12th / 13th / 21st ...
+  const toOrdinal = (n) => {
+    const mod100 = n % 100;
+    if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+    const suffix = { 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th";
+    return `${n}${suffix}`;
+  };
+
+  // 離床警示通知(第n次) / Bed Exit Alert (nth)：n 為夜間累計離床次數，0 則不顯示
   const getExitTitle = (alert) => {
     if (alert.status !== 4) return IsLeaveBed[0].title;
-    return alert.nightExitCount > 0
-      ? `${IsLeaveBed[1].title}(${alert.nightExitCount})`
-      : IsLeaveBed[1].title;
+    if (!(alert.nightExitCount > 0)) return IsLeaveBed[1].title;
+    const label = t("AlertList.ExitCountLabel", {
+      n: alert.nightExitCount,
+      ordinal: toOrdinal(alert.nightExitCount),
+    });
+    return i18n.language?.startsWith("zh")
+      ? `${IsLeaveBed[1].title}(${label})`
+      : `${IsLeaveBed[1].title} (${label})`;
   };
 
   const postureMap = {

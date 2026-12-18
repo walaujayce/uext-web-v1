@@ -31,6 +31,7 @@ MAX_COUNT = 10
 
 ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
 TENS = "_ _ twenty thirty forty fifty".split()
+ORDINALS = "_ First Second Third Fourth Fifth Sixth Seventh Eighth Ninth Tenth".split()
 
 
 def number(n):
@@ -46,7 +47,7 @@ PHRASES = {
     "turnOver": "Turn Over Alert.",
     "risk": "Pressure Alert.",
     "countMany": "More than ten times.",
-    **{f"count{n}": f"Exit number {number(n)}." for n in range(1, MAX_COUNT + 1)},
+    **{f"count{n}": f"{ORDINALS[n]} time." for n in range(1, MAX_COUNT + 1)},
 }
 
 # 短字：單獨合成容易含糊 → 放在 "Number; X; now." 裡合成，再依音標時間切出中間

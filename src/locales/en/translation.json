@@ -83,8 +83,9 @@
     "VoiceBed": "bed number {{bed}}",
     "VoiceSymbol": "dash",
     "VoiceTime": "{{time}}",
-    "VoiceExitCount": "exit number {{n}}",
-    "VoiceExitCountMany": "more than ten times"
+    "VoiceExitCount": "{{ordinal}} time",
+    "VoiceExitCountMany": "more than ten times",
+    "ExitCountLabel": "{{ordinal}}"
   },
   "ConfirmAlertModal": {
     "h1-NotSpecifiedAlert": "Not Specified Alert",
