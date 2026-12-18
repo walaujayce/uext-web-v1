@@ -5,6 +5,11 @@ import dayjs from "dayjs";
 import { useTranslation } from "react-i18next";
 import SimpleBackdrop from "./LoadingOverlay";
 import { useAuth } from "../JS/AuthContext";
+import {
+  announceAlert,
+  cancelAnnouncements,
+  stopAllAnnouncements,
+} from "../JS/alertVoice";
 import { useFloorSection, matchesSection } from "../JS/FloorSectionContext";
 import { is } from "date-fns/locale";
 import api from "../api/apiClient";
@@ -18,17 +23,7 @@ function AlertList() {
     () => JSON.parse(localStorage.getItem("expandAlertList")) || false,
   );
 
-  const {
-    isLeftBedPlaying,
-    isAboutToLeavePlaying,
-    isAboutToLeave2Playing,
-    playAboutToLeaveSound,
-    playAboutToLeaveSound2,
-    playLeaveBedSound,
-    stopSound,
-    isUserInteracted,
-    isDarkMode,
-  } = useAuth(); // Access sound management
+  const { isUserInteracted, isDarkMode } = useAuth();
 
   // 目前選取區域對應的後端 IP；變動時 SignalR 會重新連線到新的 IP
   const { selectedServer, servers, section } = useFloorSection();
@@ -85,6 +80,10 @@ function AlertList() {
   const topic_devices = "web/notify/devices";
   const topic_allow_array = [topic_all, topic_risk, topic_turn_over];
 
+  // 夜間累計離床次數：只有離床(Status 4)才帶；沒有欄位或 0 → 0，代表不顯示也不念
+  const getNightExitCount = ({ Status, NightExitCount }) =>
+    Status === 4 && NightExitCount > 0 ? NightExitCount : 0;
+
   // 從通知訊息組出 alert 物件；srcIp 記錄「這筆通知來自哪一台後端」，
   // 之後點擊要 PUT checkStatus 時就用它把請求釘回同一台（All 模式多台時很重要）。
   const buildAlertEntry = (parsedMessage, srcIp) => ({
@@ -111,6 +110,7 @@ function AlertList() {
     alertLevel: parsedMessage.AlertLevel,
     deviceType: parsedMessage.DeviceType,
     topic: parsedMessage.Topic,
+    nightExitCount: getNightExitCount(parsedMessage),
     srcIp: srcIp,
   });
 
@@ -121,6 +121,27 @@ function AlertList() {
     if (alert.srcIp) return alert.srcIp;
     const match = servers.find((s) => s.section === alert.section);
     return match?.ip;
+  };
+
+  // 決定這筆推播要念的標題(語音專用，與卡片標題不同)與是否優先；回傳 null = 不播音
+  const getVoiceInfo = (topic, { Status, AlertLevel }) => {
+    if (topic === topic_all) {
+      if (Status === 4) {
+        return { titleKey: "AlertList.VoiceBedExit", urgent: true };
+      }
+      if (Status === 2 || Status === 3) {
+        return { titleKey: "AlertList.VoiceLeaving", urgent: false };
+      }
+      return null;
+    }
+    if (AlertLevel !== 1 && AlertLevel !== 2) return null;
+    return {
+      titleKey:
+        topic === topic_turn_over
+          ? "AlertList.VoiceTurnOver"
+          : "AlertList.VoiceRisk",
+      urgent: AlertLevel === 2,
+    };
   };
 
   // SignalR 收到訊息的處理邏輯，抽成共用 handler 給「單一連線」與「多台連線」共用
@@ -136,52 +157,17 @@ function AlertList() {
           // 不屬於目前選取區域的通知直接丟掉：不進清單、也不播音
           if (!inSection(parsedMessage.Section)) return;
           if (isUserInteracted) {
-            const status = parsedMessage.Status;
-            if (topic === topic_all) {
-              if (status === 3 && !isAboutToLeavePlaying) {
-                playAboutToLeaveSound();
-                if (isLeftBedPlaying) {
-                  stopSound("leftBed", 0);
-                }
-                if (isAboutToLeave2Playing) {
-                  stopSound("aboutToLeave2", 0);
-                }
-              } else if (status === 4 && !isLeftBedPlaying) {
-                playLeaveBedSound();
-                if (isAboutToLeavePlaying) {
-                  stopSound("aboutToLeave", 0);
-                }
-                if (isAboutToLeave2Playing) {
-                  stopSound("aboutToLeave2", 0);
-                }
-              } else if (status === 2 && !isAboutToLeave2Playing) {
-                playAboutToLeaveSound2();
-                if (isLeftBedPlaying) {
-                  stopSound("leftBed", 0);
-                }
-                if (isAboutToLeavePlaying) {
-                  stopSound("aboutToLeave", 0);
-                }
-              }
-            } else if (topic === topic_turn_over || topic === topic_risk) {
-              const alertLevel = parsedMessage.AlertLevel;
-              if (alertLevel === 1 && !isAboutToLeavePlaying) {
-                playAboutToLeaveSound();
-                if (isLeftBedPlaying) {
-                  stopSound("leftBed", 0);
-                }
-                if (isAboutToLeave2Playing) {
-                  stopSound("aboutToLeave2", 0);
-                }
-              } else if (status === 2 && !isLeftBedPlaying) {
-                playLeaveBedSound();
-                if (isAboutToLeavePlaying) {
-                  stopSound("aboutToLeave", 0);
-                }
-                if (isAboutToLeave2Playing) {
-                  stopSound("aboutToLeave2", 0);
-                }
-              }
+            const voiceInfo = getVoiceInfo(topic, parsedMessage);
+            if (voiceInfo) {
+              announceAlert({
+                ...voiceInfo,
+                id: parsedMessage.Id,
+                mac: parsedMessage.MAC,
+                bedNo: parsedMessage.Bed,
+                alertTime: parsedMessage.AlertTime,
+                nightExitCount:
+                  topic === topic_all ? getNightExitCount(parsedMessage) : 0,
+              });
             }
           }
 
@@ -218,6 +204,8 @@ function AlertList() {
           const parsedMessage = JSON.parse(message);
           const idToDelete = parsedMessage.Id; // Extract the ID from the parsed message
           const macaddress = parsedMessage.Macaddress;
+          // 已在其他地方確認 → 不用再念
+          cancelAnnouncements((item) => item.id === idToDelete);
           setAlertsMap((prevAlertsMap) => {
             const newAlertsMap = new Map(prevAlertsMap);
             // Find and delete the entry with the matching ID
@@ -231,16 +219,7 @@ function AlertList() {
           });
         }
     },
-    [
-      isAboutToLeavePlaying,
-      isAboutToLeave2Playing,
-      isLeftBedPlaying,
-      playAboutToLeaveSound,
-      playAboutToLeaveSound2,
-      playLeaveBedSound,
-      isUserInteracted,
-      section,
-    ],
+    [isUserInteracted, section, servers],
   );
 
   // 單一 server 模式：連一條 primary 連線（維持原本行為，sendMessage 也靠這條）
@@ -293,6 +272,14 @@ function AlertList() {
   //     setAlertsMap(alertsMapFromStorage);
   //   }
   // }, []);
+
+  // 切換區域時，清掉前一個區域還在排隊的語音
+  const voiceSectionRef = useRef(section);
+  useEffect(() => {
+    if (voiceSectionRef.current === section) return;
+    voiceSectionRef.current = section;
+    stopAllAnnouncements();
+  }, [section]);
 
   const alertsArray = Array.from(alertsMap.values()).filter((alert) =>
     inSection(alert.section),
@@ -547,6 +534,7 @@ function AlertList() {
   }, [alertTargetIps]);
 
   const deleteAlert = (mac, notificationId) => {
+    cancelAnnouncements((item) => item.mac === mac); // 只停這一床，其他床照常播報
     setAlertsMap((prevAlertsMap) => {
       const newAlertsMap = new Map(prevAlertsMap);
       const alert = newAlertsMap.get(mac); // 取得該筆 alert 以查出來源後端 IP
@@ -555,7 +543,6 @@ function AlertList() {
       //saveToLocalStorage(newAlertsMap);
       // PUT API to database（釘回該筆通知的來源後端，否則 All 模式會打錯台而失敗）
       setNotificationChecked_PUT(notificationId, ipForAlert(alert));
-      stopSound();
       //console.log(notificationId);
       return newAlertsMap;
     });
@@ -590,6 +577,14 @@ function AlertList() {
       containerColor: "",
       title: t("AlertList.BedExitAlert"),
     },
+  };
+
+  // 離床警示通知(n)：n 為夜間累計離床次數，0 則不顯示
+  const getExitTitle = (alert) => {
+    if (alert.status !== 4) return IsLeaveBed[0].title;
+    return alert.nightExitCount > 0
+      ? `${IsLeaveBed[1].title}(${alert.nightExitCount})`
+      : IsLeaveBed[1].title;
   };
 
   const postureMap = {
@@ -741,11 +736,7 @@ function AlertList() {
                             handleConfirmAlertOverlay(alert.mac, alert.id)
                           }
                           alertDetail={alert}
-                          confirmTitle={
-                            alert.status === 4
-                              ? IsLeaveBed[1].title
-                              : IsLeaveBed[0].title
-                          }
+                          confirmTitle={getExitTitle(alert)}
                           imgUrl={
                             alert.status === 4
                               ? IsLeaveBed[1].imgUrl
@@ -765,11 +756,7 @@ function AlertList() {
                           // src={postureMap[alert.status].imgUrl}
                           alt="red rectangular alert icon"
                         />
-                        <h2>
-                          {alert.status === 4
-                            ? IsLeaveBed[1].title
-                            : IsLeaveBed[0].title}
-                        </h2>
+                        <h2>{getExitTitle(alert)}</h2>
                         {/* <h2>{postureMap[alert.status].title}</h2> */}
                       </div>
                       <div className="info">

@@ -75,7 +75,15 @@
     "AttentionAlert": "注意警示通知",
     "TurnOverAlert": "翻身警示通知",
     "RiskAlert": "壓力警示通知",
-    "LeavingAlert": "即將離床通知"
+    "LeavingAlert": "即將離床通知",
+    "VoiceBedExit": "已離床",
+    "VoiceLeaving": "即將離床",
+    "VoiceTurnOver": "翻身警告",
+    "VoiceRisk": "壓力警告",
+    "VoiceBed": "床號{{bed}}",
+    "VoiceSymbol": "之",
+    "VoiceTime": "{{hour}}點{{minute}}分",
+    "VoiceExitCount": "第{{n}}次"
   },
   "ConfirmAlertModal": {
     "h1-NotSpecifiedAlert": "無法辨認通知",
@@ -244,6 +252,8 @@
     "BedExitAlertDescription": "設定離床警報的靈敏度。",
     "BedExitAlert-title": "靈敏度",
     "BedExitAlert-description": "依照設定的靈敏度發送離床警報。",
+    "NightBedExitCount": "夜間累計離床次數",
+    "NightBedExitCountDescription": "開啟後，於夜間 22:00–06:00 顯示累計離床次數。",
     "PostureAlerts": "姿勢警報",
     "PostureAlertsDescription": "設定不同床上姿勢的警報。",
     "PostureAlerts-title1": "躺床",
