@@ -284,6 +284,15 @@ function PatientAlerts({ patientIDs, isBatch = false, isBatchUEXT, patientIpMap 
       alert("At least one time interval for alerts has to be selected.");
     }
   };
+  // 夜間(22:00–06:00)累計離床次數，僅 UEXT。前端只負責存 on/off(jlog)，由 console app 讀取後執行
+  const [nightBedExitToggleState, setNightBedExitToggleState] = useState(false);
+  const handleNightBedExitToggle = () => {
+    if (notificationToggleState) {
+      setNightBedExitToggleState((prev) => !prev);
+    } else {
+      alert("At least one time interval for alerts has to be selected.");
+    }
+  };
   // Position
   const [positionToggleState, setPositionToggleState] = useState(false);
   const handlePositionToggle = () => {
@@ -317,6 +326,7 @@ function PatientAlerts({ patientIDs, isBatch = false, isBatchUEXT, patientIpMap 
     if (!notificationToggleState) {
       setAlertRepeatToggleState(false);
       setExitBedRateToggleState(false);
+      setNightBedExitToggleState(false);
       setPositionToggleState(false);
       setRespHeartBeatToggleState(false);
     }
@@ -681,6 +691,10 @@ function PatientAlerts({ patientIDs, isBatch = false, isBatchUEXT, patientIpMap 
       } else {
         setAlertRepeatToggleState(false);
       }
+      // 舊資料沒有這個欄位 → 視為 off
+      setNightBedExitToggleState(
+        alertList.jlog?.alert_night_bed_exit?.enable_nec === true,
+      );
       // Exit Bed Alert Sensitivity
 
       // Position Alert
@@ -761,6 +775,9 @@ function PatientAlerts({ patientIDs, isBatch = false, isBatchUEXT, patientIpMap 
         risk_mmhg: parseInt(pressureInput, 10),
         risk_time: parseInt(pressureHoldTimeInput, 10),
       },
+      alert_night_bed_exit: {
+        enable_nec: isUEXT && nightBedExitToggleState,
+      },
     },
   };
 
@@ -806,6 +823,9 @@ function PatientAlerts({ patientIDs, isBatch = false, isBatchUEXT, patientIpMap 
         enable_pra: isPressureRiskChecked,
         risk_mmhg: parseInt(pressureInput, 10),
         risk_time: parseInt(pressureHoldTimeInput, 10),
+      },
+      alert_night_bed_exit: {
+        enable_nec: isUEXT && nightBedExitToggleState,
       },
     },
   };
@@ -1014,6 +1034,9 @@ function PatientAlerts({ patientIDs, isBatch = false, isBatchUEXT, patientIpMap 
         enable_pra: false,
         risk_mmhg: 30,
         risk_time: 120,
+      },
+      alert_night_bed_exit: {
+        enable_nec: false,
       },
     },
   };
@@ -1482,6 +1505,28 @@ function PatientAlerts({ patientIDs, isBatch = false, isBatchUEXT, patientIpMap 
               </div>
             </div> */}
           </div>
+        </div>
+      </div>
+      {/* 夜間累計離床次數 */}
+      <div className="alertSetting" style={{ display: isUEXT ? "" : "none" }}>
+        <div className="alertHead">
+          <h1>{t("PatientAlert.NightBedExitCount")}</h1>
+          <div
+            className={`toggle ${nightBedExitToggleState ? "active" : ""}`}
+            onClick={handleNightBedExitToggle}
+          >
+            <img
+              className="line"
+              src="/src/assets/toggle-line.svg"
+              alt="toggle button"
+            />
+            <img className="dot" src="/src/assets/toggle-dot.svg" alt="" />
+          </div>
+        </div>
+        <div className="alertOpt">
+          <p className="alertDesc">
+            {t("PatientAlert.NightBedExitCountDescription")}
+          </p>
         </div>
       </div>
       <div className="alertSetting" style={{ display: "none" }}>
