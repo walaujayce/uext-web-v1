@@ -3,15 +3,13 @@ import React, {
   useState,
   useContext,
   useEffect,
-  useRef,
 } from "react";
 import { useNavigate } from "react-router-dom";
 import { isTokenExpired, clearAccessToken } from "../auth/authStore";
 import { clearAuthSession } from "../auth/nurseStore";
 import { ensureAccessToken } from "../api/apiClient";
-// mp3 已移到 public/src/assets，改用 URL 字串引用(public 的檔不能用 import)
-const alertLeftBedSound = "/src/assets/AlertLeftBed.mp3";
-const AlertAboutToLeaveSound = "/src/assets/AlertAboutToLeave.mp3";
+import { stopAllAnnouncements } from "./alertVoice";
+
 const isDevMode = false;
 const AuthContext = createContext();
 
@@ -31,27 +29,7 @@ export const AuthProvider = ({ children }) => {
   const [authReady, setAuthReady] = useState(false);
 
   const navigate = useNavigate();
-  // ⚠ 不能寫 useRef(new Audio(...))：useRef 雖然只保留第一次的值，
-  //   但 new Audio(...) 這個「參數」每次 render 都會被求值 → 每 render 產生 3 個
-  //   媒體播放器並立刻丟棄。一旦發生大量 re-render，就會撞到 Chrome 的上限
-  //   「Blocked attempt to create a WebMediaPlayer...」。改成 lazy init 只建一次。
-  const audioLeftBedRef = useRef(null);
-  const audioAboutToLeaveRef = useRef(null);
-  const audioAboutToLeaveRef2 = useRef(null);
-  if (!audioLeftBedRef.current) {
-    audioLeftBedRef.current = new Audio(alertLeftBedSound);
-  }
-  if (!audioAboutToLeaveRef.current) {
-    audioAboutToLeaveRef.current = new Audio(AlertAboutToLeaveSound);
-  }
-  if (!audioAboutToLeaveRef2.current) {
-    audioAboutToLeaveRef2.current = new Audio(AlertAboutToLeaveSound);
-  }
-  const [isAboutToLeavePlaying, setIsAboutToLeavePlaying] = useState(false);
-  const [isAboutToLeave2Playing, setIsAboutToLeave2Playing] = useState(false);
-  const [isLeftBedPlaying, setIsLeftBedPlaying] = useState(false);
   const [isUserInteracted, setIsUserInteracted] = useState(false);
-  const [isAudioAllowed, setIsAudioAllowed] = useState(false);
 
   // ✅ Check and Load Authentication Status
   // 開機自檢：localStorage 說已登入，但 access token 可能已經過期
@@ -112,7 +90,7 @@ export const AuthProvider = ({ children }) => {
   // ✅ Handle Logout
   const logout = () => {
     setRole(null);
-    stopSound();
+    stopAllAnnouncements();
     localStorage.removeItem("role");
     setIsAuthenticated(false);
     localStorage.removeItem("isAuthenticated");
@@ -130,7 +108,7 @@ export const AuthProvider = ({ children }) => {
         const authStatus = event.newValue === "true";
         setIsAuthenticated(authStatus);
         if (!authStatus) {
-          stopSound();
+          stopAllAnnouncements();
           clearAuthSession();
           navigate("/");
         }
@@ -139,28 +117,6 @@ export const AuthProvider = ({ children }) => {
     window.addEventListener("storage", handleStorageChange);
     return () => window.removeEventListener("storage", handleStorageChange);
   }, [navigate]);
-
-  // ✅ Request Sound Permission
-  useEffect(() => {
-    const requestAudioPermission = async () => {
-      try {
-        // ✅ Try playing audio silently to check permission
-        audioLeftBedRef.current.volume = 0;
-        await audioLeftBedRef.current.play();
-        audioLeftBedRef.current.pause();
-        audioLeftBedRef.current.currentTime = 0;
-        audioLeftBedRef.current.volume = 1;
-        setIsAudioAllowed(true);
-      } catch (error) {
-        console.warn("Audio playback blocked:", error);
-        //window.alert(
-        //   "🔊 Your browser has blocked autoplay audio. \n\nTo enable sound:\n1️⃣ Click the 🔒 lock icon in the address bar.\n2️⃣ Go to 'Site Settings'.\n3️⃣ Find 'Sound' and set it to 'Allow'.\n4️⃣ Reload this page."
-        // );
-      }
-    };
-
-    requestAudioPermission();
-  }, []);
 
   // ✅ Fake Click to Simulate User Interaction
   useEffect(() => {
@@ -174,85 +130,6 @@ export const AuthProvider = ({ children }) => {
 
     setTimeout(fakeClick, 500);
   }, []);
-
-  // ✅ Play Alert Sound(About to leave Bed)
-  const playAboutToLeaveSound = () => {
-    console.log("play about to leave");
-    if (!isAboutToLeavePlaying) {
-      setIsAboutToLeavePlaying(true);
-      audioAboutToLeaveRef.current.loop = false;
-      audioAboutToLeaveRef.current.volume = 1;
-      audioAboutToLeaveRef.current
-        .play()
-        .catch((error) => console.error("Error playing sound:", error));
-
-      stopSound("aboutToLeave", 6000);
-    }
-  };
-  // ✅ Play Alert Sound(About to leave Bed)
-  const playAboutToLeaveSound2 = () => {
-    console.log("play about to leave 2");
-    if (!isAboutToLeave2Playing) {
-      setIsAboutToLeave2Playing(true);
-      audioAboutToLeaveRef2.current.loop = false;
-      audioAboutToLeaveRef2.current.volume = 1;
-      audioAboutToLeaveRef2.current
-        .play()
-        .catch((error) => console.error("Error playing sound:", error));
-      stopSound("aboutToLeave2", 6000);
-    }
-  };
-  // ✅ Play Alert Sound(Leave Bed)
-  const playLeaveBedSound = () => {
-    console.log("play left bed");
-
-    if (!isLeftBedPlaying) {
-      setIsLeftBedPlaying(true);
-      audioLeftBedRef.current.loop = false;
-      audioLeftBedRef.current.volume = 1;
-      audioLeftBedRef.current
-        .play()
-        .catch((error) => console.error("Error playing sound:", error));
-      stopSound("leftBed", 5000);
-    }
-  };
-
-  // ✅ Stop Alert Sound
-  const stopSound = (sound, timeLapse) => {
-    setTimeout(() => {
-      switch (sound) {
-        case "aboutToLeave":
-          audioAboutToLeaveRef.current.pause();
-          audioAboutToLeaveRef.current.currentTime = 0;
-          setIsAboutToLeavePlaying(false);
-          console.log("stop leave bed");
-          break;
-        case "aboutToLeave2":
-          audioAboutToLeaveRef2.current.pause();
-          audioAboutToLeaveRef2.current.currentTime = 0;
-          setIsAboutToLeave2Playing(false);
-          console.log("stop leave bed 2");
-          break;
-        case "leftBed":
-          audioLeftBedRef.current.pause();
-          audioLeftBedRef.current.currentTime = 0;
-          setIsLeftBedPlaying(false);
-          console.log("stop left bed");
-          break;
-        default:
-          audioLeftBedRef.current.pause();
-          audioLeftBedRef.current.currentTime = 0;
-          setIsLeftBedPlaying(false);
-          audioAboutToLeaveRef.current.pause();
-          audioAboutToLeaveRef.current.currentTime = 0;
-          setIsAboutToLeavePlaying(false);
-          audioAboutToLeaveRef2.current.pause();
-          audioAboutToLeaveRef2.current.currentTime = 0;
-          setIsAboutToLeave2Playing(false);
-        console.log("stop all");
-      }
-    }, timeLapse || 0);
-  };
 
   // toggle light/dark mode
 const [isDarkMode, setDarkMode] = useState(() => {
@@ -286,13 +163,6 @@ const [isDarkMode, setDarkMode] = useState(() => {
         logout,
         isDevMode,
         role,
-        isLeftBedPlaying,
-        isAboutToLeavePlaying,
-        isAboutToLeave2Playing,
-        playAboutToLeaveSound,
-        playAboutToLeaveSound2,
-        playLeaveBedSound,
-        stopSound,
         isUserInteracted,
         toggleThemeMode,
         isDarkMode,

@@ -75,7 +75,17 @@
     "AttentionAlert": "Attention Alert",
     "TurnOverAlert": "Turn Over Alert",
     "RiskAlert": "Pressure Alert",
-    "LeavingAlert": "About to leave Alert"
+    "LeavingAlert": "About to leave Alert",
+    "VoiceBedExit": "Bed Exit Alert",
+    "VoiceLeaving": "About to leave Alert",
+    "VoiceTurnOver": "Turn Over Alert",
+    "VoiceRisk": "Pressure Alert",
+    "VoiceBed": "bed number {{bed}}",
+    "VoiceSymbol": "dash",
+    "VoiceTime": "{{time}}",
+    "VoiceExitCount": "{{ordinal}} time",
+    "VoiceExitCountMany": "more than ten times",
+    "ExitCountLabel": "{{ordinal}}"
   },
   "ConfirmAlertModal": {
     "h1-NotSpecifiedAlert": "Not Specified Alert",
@@ -243,6 +253,8 @@
     "BedExitAlertDescription": "Set the bed exit alert sensitivity level.",
     "BedExitAlert-title": "Sensitivity",
     "BedExitAlert-description": "Alert when exit is detected at the specified sensitivity.",
+    "NightBedExitCount": "Night Bed Exit Count",
+    "NightBedExitCountDescription": "When on, shows the accumulated number of bed exits at night (22:00–06:00).",
     "PostureAlerts": "Posture Alerts",
     "PostureAlertsDescription": "Set alerts for different in-bed postures.",
     "PostureAlerts-title1": "Resting on the bed",
