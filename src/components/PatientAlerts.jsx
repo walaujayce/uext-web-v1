@@ -286,11 +286,14 @@ function PatientAlerts({ patientIDs, isBatch = false, isBatchUEXT, patientIpMap 
   };
   // 夜間(22:00–06:00)累計離床次數，僅 UEXT。前端只負責存 on/off(jlog)，由 console app 讀取後執行
   const [nightBedExitToggleState, setNightBedExitToggleState] = useState(false);
+  // 必須「通知時段」與「離床警報」都開啟才能打開
   const handleNightBedExitToggle = () => {
-    if (notificationToggleState) {
-      setNightBedExitToggleState((prev) => !prev);
-    } else {
+    if (!notificationToggleState) {
       alert("At least one time interval for alerts has to be selected.");
+    } else if (!exitBedRateToggleState) {
+      alert("Bed exit alert has to be turned on first.");
+    } else {
+      setNightBedExitToggleState((prev) => !prev);
     }
   };
   // Position
@@ -326,11 +329,19 @@ function PatientAlerts({ patientIDs, isBatch = false, isBatchUEXT, patientIpMap 
     if (!notificationToggleState) {
       setAlertRepeatToggleState(false);
       setExitBedRateToggleState(false);
-      setNightBedExitToggleState(false);
       setPositionToggleState(false);
       setRespHeartBeatToggleState(false);
     }
   }, [notificationToggleState]);
+  // 通知時段或離床警報任一關閉（含切換到姿勢警報、載入舊資料）→ 夜間離床次數一併關閉
+  useEffect(() => {
+    if (
+      nightBedExitToggleState &&
+      !(notificationToggleState && exitBedRateToggleState)
+    ) {
+      setNightBedExitToggleState(false);
+    }
+  }, [notificationToggleState, exitBedRateToggleState, nightBedExitToggleState]);
   {
     /* HANDLE DROP DOWN MENU */
   }
