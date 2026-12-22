@@ -693,7 +693,7 @@ function PatientAlerts({ patientIDs, isBatch = false, isBatchUEXT, patientIpMap 
       }
       // 舊資料沒有這個欄位 → 視為 off
       setNightBedExitToggleState(
-        alertList.jlog?.alert_night_bed_exit?.enable_nec === true,
+        alertList.jlog?.alert_night_exit?.enable_nec === true,
       );
       // Exit Bed Alert Sensitivity
 
@@ -775,7 +775,7 @@ function PatientAlerts({ patientIDs, isBatch = false, isBatchUEXT, patientIpMap 
         risk_mmhg: parseInt(pressureInput, 10),
         risk_time: parseInt(pressureHoldTimeInput, 10),
       },
-      alert_night_bed_exit: {
+      alert_night_exit: {
         enable_nec: isUEXT && nightBedExitToggleState,
       },
     },
@@ -824,7 +824,7 @@ function PatientAlerts({ patientIDs, isBatch = false, isBatchUEXT, patientIpMap 
         risk_mmhg: parseInt(pressureInput, 10),
         risk_time: parseInt(pressureHoldTimeInput, 10),
       },
-      alert_night_bed_exit: {
+      alert_night_exit: {
         enable_nec: isUEXT && nightBedExitToggleState,
       },
     },
@@ -1035,7 +1035,7 @@ function PatientAlerts({ patientIDs, isBatch = false, isBatchUEXT, patientIpMap 
         risk_mmhg: 30,
         risk_time: 120,
       },
-      alert_night_bed_exit: {
+      alert_night_exit: {
         enable_nec: false,
       },
     },
